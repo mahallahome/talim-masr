@@ -436,7 +436,7 @@ function drawAccount() {
   var h = '<div class="tabhdr"><h2>حسابي</h2></div>' +
     '<div class="card"><h2>بياناتي</h2>' +
     '<label>اسمك (بيظهر في رسائل أولياء الأمور)</label><input id="setName" value="' + esc(DB.settings.name) + '" placeholder="مثال: أ/ محمد السيد">' +
-    '<label>المادة</label><input id="setSubj" value="' + esc(DB.settings.subject) + '" placeholder="مثال: رياضيات">' +
+    '<label>المواد اللي بتدرّسها</label>' + subjChips() +
     '<button class="btn" onclick="setSave()">احفظ</button></div>' +
     '<div class="card"><h2>الاشتراك</h2>' +
     (pro ? '<p><span class="pill ok">اشتراك مفعّل ✅</span></p><p class="mute" style="margin-top:6px">تعليم مصر كامل مفتوح ليك.</p>'
@@ -450,7 +450,7 @@ function drawAccount() {
   $('app').innerHTML = h;
 }
 function drawLockSub() { drawLock(); setNav(0); }
-function setSave() { DB.settings.name = $('setName').value.trim(); DB.settings.subject = $('setSubj').value.trim(); save(); drawAccount(); }
+function setSave() { DB.settings.name = $('setName').value.trim(); save(); drawAccount(); }
 function exportData() {
   var blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
@@ -462,6 +462,87 @@ function wipeAll() {
   if (!confirm('ده هيمسح كل الطلبة والحصص والفلوس من الجهاز ده. متأكد؟')) return;
   localStorage.removeItem(TMKEY);
   load(); tab(1);
+}
+
+
+/* ---------- subject specializations ---------- */
+var SUBJECTS = ['عربي', 'إنجليزي', 'فرنساوي', 'ألماني', 'رياضيات', 'علوم', 'فيزياء', 'كيمياء', 'أحياء', 'جيولوجيا', 'دراسات اجتماعية', 'فلسفة ومنطق', 'محاسبة', 'حاسب آلي'];
+function mySubjects() {
+  var s = DB.settings.subjects;
+  if (!s || !s.length) { s = DB.settings.subject ? [DB.settings.subject] : []; DB.settings.subjects = s; }
+  return s;
+}
+function subjChips() {
+  var mine = mySubjects(), h = '<div class="chipswrap">';
+  SUBJECTS.forEach(function (s) {
+    var on = mine.indexOf(s) >= 0;
+    h += '<button type="button" class="chip' + (on ? ' on' : '') + '" onclick="subjToggle(this,\'' + s + '\')">' + s + '</button>';
+  });
+  return h + '</div><p class="mute" style="margin-top:2px">اختار كل المواد اللي بتدرّسها.</p>';
+}
+function subjToggle(el, s) {
+  var mine = mySubjects(), i = mine.indexOf(s);
+  if (i >= 0) mine.splice(i, 1); else mine.push(s);
+  DB.settings.subject = mine[0] || '';
+  el.className = 'chip' + (mine.indexOf(s) >= 0 ? ' on' : '');
+}
+
+/* ---------- مساعد ---------- */
+var CHAT_OPEN = false, CHAT_LOG = [];
+function chatToggle(open) {
+  CHAT_OPEN = open === undefined ? !CHAT_OPEN : open;
+  $('chatpanel').style.display = CHAT_OPEN ? 'flex' : 'none';
+  if (CHAT_OPEN && !CHAT_LOG.length) {
+    botSay('أهلًا ' + (DB.settings.name || 'أستاذ') + ' 👋 أنا مساعدك في تعليم مصر. اسألني عن طلبتك وحصصك وفلوسك، أو عن أي حاجة في الموقع.');
+  }
+  if (CHAT_OPEN) setTimeout(function () { var i = $('chatin'); if (i) i.focus(); }, 150);
+}
+function chipAsk(q) { $('chatin').value = ''; ask(q); }
+function chatSend() { var i = $('chatin'), q = i.value.trim(); if (!q) return; i.value = ''; ask(q); }
+function ask(q) {
+  CHAT_LOG.push({ me: 1, t: q });
+  botSay(answer(q));
+}
+function botSay(t) {
+  CHAT_LOG.push({ me: 0, t: t });
+  var m = $('chatmsgs');
+  m.innerHTML = CHAT_LOG.map(function (x) { return '<div class="msg ' + (x.me ? 'me' : 'bot') + '">' + x.t + '</div>'; }).join('');
+  m.scrollTop = m.scrollHeight;
+}
+function has(q) { var ws = Array.prototype.slice.call(arguments, 1); for (var i = 0; i < ws.length; i++) if (q.indexOf(ws[i]) >= 0) return true; return false; }
+function answer(q) {
+  q = q.replace(/[؟?!.,،]/g, ' ').replace(/\s+/g, ' ');
+  var t = todayISO(), mk = monthKey(t), wd = new Date().getDay();
+  if (has(q, 'ازيك', 'أهلا', 'اهلا', 'هاي', 'صباح', 'مساء', 'السلام')) return 'أهلًا بيك 👋 تقدر تسألني مثلًا: حصص النهارده؟ مين لسه ما دفعش؟ أضيف طالب إزاي؟';
+  if (has(q, 'اشتراك', 'السعر', 'سعر', 'فلوس الموقع', 'بكام')) {
+    var left = trialLeft();
+    return isPro() ? 'اشتراكك مفعّل ✅ تعليم مصر كامل مفتوح ليك.' :
+      left > 0 ? 'إنت في التجربة المجانية، متبقّي ' + left + ' يوم. بعدها الاشتراك ' + PRICE + ' جنيه في الشهر بس. التفعيل من حسابي > اشترك دلوقتي.' :
+      'التجربة خلصت. الاشتراك ' + PRICE + ' جنيه في الشهر، والتفعيل من حسابي > اشترك دلوقتي.';
+  }
+  if (has(q, 'ما دفع', 'مادفع', 'متأخر', 'لسه دفع', 'فلوس مين', 'مين دفع', 'تحصيل', 'اتحصل')) {
+    var late = lateStudents(mk), st = monthStats(mk);
+    if (has(q, 'اتحصل', 'تحصيل', 'كام')) return 'الشهر ده اتحصّل ' + st.coll + ' من ' + st.exp + ' جنيه (' + (st.exp ? Math.round(st.coll / st.exp * 100) : 0) + '٪). لسه ' + (st.exp - st.coll) + ' جنيه.';
+    if (!late.length) return 'كل الطلبة دفعوا شهرية ' + monthAr(mk) + ' ✅';
+    return 'لسه ما دفعوش شهرية ' + monthAr(mk) + ':<br>' + late.map(function (s) { return '• ' + esc(s.name) + ' (' + (+s.fee || 0) + ' ج)'; }).join('<br>') + '<br>تقدر تسجّل الدفع من تبويب الفلوس.';
+  }
+  if (has(q, 'حصص', 'حصة', 'مواعيد', 'جدول')) {
+    if (has(q, 'اضيف', 'أضيف', 'اعمل', 'أعمل', 'جديد')) return 'من تبويب الحصص دوس "+ حصة جديدة"، اكتب اسم المجموعة واختار الأيام والمعاد والطلبة، وهتظهرلك في الرئيسية كل يوم في معادها 📅 <button class="msgbtn" onclick="chatToggle(false);tab(3)">روح للحصص</button>';
+    var list = DB.sessions.filter(function (s) { return (s.days || []).indexOf(wd) >= 0; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    if (!list.length) return 'مفيش حصص النهارده 🎉 لو عايز تضيف: تبويب الحصص > "+ حصة جديدة".';
+    return 'حصص النهارده (' + list.length + '):<br>' + list.map(function (s) { return '• ' + esc(s.name) + ' — ' + fmtTime12(s.time); }).join('<br>') + '<br><button class="msgbtn" onclick="chatToggle(false);tab(1)">سجّل الحضور</button>';
+  }
+  if (has(q, 'طالب', 'طلبة', 'طلبتك', 'عدد')) {
+    if (has(q, 'اضيف', 'أضيف', 'اعمل', 'أعمل', 'جديد')) return 'من تبويب الطلبة دوس "+ طالب جديد" واكتب اسمه وسنته ورقم ولي أمره وشهريته 👌 <button class="msgbtn" onclick="chatToggle(false);tab(2)">روح للطلبة</button>';
+    if (has(q, 'عدد', 'كام')) return 'معاك ' + DB.students.length + ' طالب و' + DB.sessions.length + ' مجموعة.';
+    return 'معاك ' + DB.students.length + ' طالب مسجّل. تقدر تشوفهم كلهم من تبويب الطلبة.';
+  }
+  if (has(q, 'حضور', 'سجل الحضور', 'غياب')) return 'من الرئيسية، كل حصة النهارده معاها زرار "سجّل الحضور". دوس عليه وعلّم ✓ على اللي حضر و ✗ على اللي غاب، وبعدها تقدر تبعت تقارير أولياء الأمور بضغطة واحدة 📤 <button class="msgbtn" onclick="chatToggle(false);tab(1)">افتح الرئيسية</button>';
+  if (has(q, 'تقرير', 'تقارير', 'ولي', 'أولياء', 'واتساب')) return 'بعد ما تسجّل حضور حصة، هتلاقي تحتها "تقارير أولياء الأمور": دوس على الطالب ويتفتح واتساب بالرسالة جاهزة للإرسال لولي أمره 📤';
+  if (has(q, 'نسخة', 'احتياط', 'باك اب', 'ضاعت', 'بيانات')) return 'كل بياناتك متسجلة على جهازك بس. نزّل نسخة احتياطية كل فترة من حسابي > "نزّل نسخة احتياطية" عشان تضمنها 💾';
+  if (has(q, 'مادة', 'تخصص', 'مواد')) return 'من حسابي > بياناتي تقدر تختار كل المواد اللي بتدرّسها من التخصصات الجاهزة، وأول مادة بتتستخدم في رسائل أولياء الأمور تلقائيًا.';
+  if (has(q, 'شكرا', 'شكر', 'تمام', 'عاش')) return 'العفو 🌹 أي سؤال تاني أنا موجود.';
+  return 'مش متأكد إني فاهم قصدك. جرّب تسألني عن: حصص النهارده، مين لسه ما دفعش، إزاي أضيف طالب أو حصة، تقارير أولياء الأمور، أو الاشتراك 💡';
 }
 
 /* ---------- boot ---------- */

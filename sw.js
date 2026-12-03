@@ -1,5 +1,5 @@
 /* تعليم مصر service worker — offline app shell */
-var CACHE = 'talim-v1';
+var CACHE = 'talim-v2';
 var SHELL = [
   './',
   'index.html',
