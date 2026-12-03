@@ -28,6 +28,7 @@ function load() {
   if (!DB.sessions) DB.sessions = [];
   if (!DB.att) DB.att = {};
   if (!DB.pay) DB.pay = {};
+  if (!DB.exams) DB.exams = [];
   if (!DB.settings) DB.settings = { name: '', subject: '' };
 }
 function save() { try { localStorage.setItem(TMKEY, JSON.stringify(DB)); } catch (e) {} }
@@ -107,6 +108,7 @@ function tab(n) {
   else if (n === 3) drawSessions();
   else if (n === 4) drawPayments();
   else if (n === 5) drawAccount();
+  else if (n === 6) drawExams();
   setNav(n);
 }
 function setNav(n) {
@@ -517,12 +519,18 @@ function answer(q) {
   q = q.replace(/[؟?!.,،]/g, ' ').replace(/\s+/g, ' ');
   var t = todayISO(), mk = monthKey(t), wd = new Date().getDay();
   if (has(q, 'ازيك', 'أهلا', 'اهلا', 'هاي', 'صباح', 'مساء', 'السلام')) return 'أهلًا بيك 👋 تقدر تسألني مثلًا: حصص النهارده؟ مين لسه ما دفعش؟ أضيف طالب إزاي؟';
-  if (has(q, 'اشتراك', 'السعر', 'سعر', 'فلوس الموقع', 'بكام')) {
-    if (FREE_MODE) return 'التطبيق مجاني حاليًا 🎉 كل المميزات مفتوحة ليك من غير اشتراك.';
-    var left = trialLeft();
-    return isPro() ? 'اشتراكك مفعّل ✅ تعليم مصر كامل مفتوح ليك.' :
-      left > 0 ? 'إنت في التجربة المجانية، متبقّي ' + left + ' يوم. بعدها الاشتراك ' + PRICE + ' جنيه في الشهر بس. التفعيل من حسابي > اشترك دلوقتي.' :
-      'التجربة خلصت. الاشتراك ' + PRICE + ' جنيه في الشهر، والتفعيل من حسابي > اشترك دلوقتي.';
+  if (has(q, 'امتحان', 'درجة', 'درجات', 'نتيجة', 'نتايج')) {
+    if (has(q, 'إزاي', 'ازاي', 'أضيف', 'اضيف', 'أعمل', 'اعمل', 'أسجل', 'اسجل')) {
+      return 'من صفحة «الامتحانات» دوس «+ امتحان جديد»، اكتب الاسم والمادة والدرجة النهائية، وبعدها سجّل درجة كل طالب — والتقرير يتبعت لولي الأمر بزرار 📤 <button class="msgbtn" onclick="chatToggle(false);tab(6)">افتح الامتحانات</button>';
+    }
+    var exs2 = DB.exams.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!exs2.length) return 'لسه مضفتش امتحانات. من صفحة «الامتحانات» دوس «+ امتحان جديد» وابدأ سجّل الدرجات 📝 <button class="msgbtn" onclick="chatToggle(false);tab(6)">افتح الامتحانات</button>';
+    var ex0 = exs2[0], gks = Object.keys(ex0.grades || {});
+    if (!gks.length) return 'آخر امتحان: «' + esc(ex0.name) + '» (' + esc(ex0.subject || '') + ') — لسه مسجلتش درجاته. <button class="msgbtn" onclick="chatToggle(false);tab(6)">سجّل الدرجات</button>';
+    var sm = 0, tp = null;
+    gks.forEach(function (sid) { sm += ex0.grades[sid] / ex0.max * 100; if (!tp || ex0.grades[sid] > ex0.grades[tp]) tp = sid; });
+    var tpn = (stById(tp) || {}).name || '—';
+    return 'آخر امتحان: «' + esc(ex0.name) + '» (' + esc(ex0.subject || '') + ' — من ' + ex0.max + ')<br>• المتوسط: ' + Math.round(sm / gks.length) + '% (' + gks.length + ' طالب)<br>• الأعلى درجة: ' + esc(tpn) + ' (' + ex0.grades[tp] + '/' + ex0.max + ') <button class="msgbtn" onclick="chatToggle(false);tab(6)">افتح الامتحانات</button>';
   }
   if (has(q, 'ما دفع', 'مادفع', 'متأخر', 'لسه دفع', 'فلوس مين', 'مين دفع', 'تحصيل', 'اتحصل')) {
     var late = lateStudents(mk), st = monthStats(mk);
@@ -546,9 +554,128 @@ function answer(q) {
   if (has(q, 'نسخة', 'احتياط', 'باك اب', 'ضاعت', 'بيانات')) return 'كل بياناتك متسجلة على جهازك بس. نزّل نسخة احتياطية كل فترة من حسابي > "نزّل نسخة احتياطية" عشان تضمنها 💾';
   if (has(q, 'مادة', 'تخصص', 'مواد')) return 'من حسابي > بياناتي تقدر تختار كل المواد اللي بتدرّسها من التخصصات الجاهزة، وأول مادة بتتستخدم في رسائل أولياء الأمور تلقائيًا.';
   if (has(q, 'شكرا', 'شكر', 'تمام', 'عاش')) return 'العفو 🌹 أي سؤال تاني أنا موجود.';
-  return 'مش متأكد إني فاهم قصدك. جرّب تسألني عن: حصص النهارده، مين لسه ما دفعش، إزاي أضيف طالب أو حصة، تقارير أولياء الأمور، أو الاشتراك 💡';
+  return 'مش متأكد إني فاهم قصدك. جرّب تسألني عن: حصص النهارده، مين لسه ما دفعش، إزاي أضيف طالب أو حصة، تقارير أولياء الأمور، أو الامتحانات والدرجات 💡';
 }
 
+
+/* ---------- exams ---------- */
+function examById(id) { for (var i = 0; i < DB.exams.length; i++) if (DB.exams[i].id === id) return DB.exams[i]; return null; }
+function band(pct) {
+  if (pct >= 85) return ['ممتاز', 'ok'];
+  if (pct >= 70) return ['جيد جدًا', 'ok'];
+  if (pct >= 50) return ['جيد', 'mid'];
+  return ['يحتاج متابعة', 'no'];
+}
+function bandNote(b) {
+  return b === 'ممتاز' ? 'ما شاء الله، مستوى ممتاز وثابت 🌟' :
+    b === 'جيد جدًا' ? 'قريب جدًا من القمة، شوية تشجيع ويوصلها 👏' :
+    b === 'جيد' ? 'محتاج مراجعة بسيطة للنقاط اللي فاتته 💪' :
+    'هنتابع معاه الفترة الجاية عشان نرفع المستوى 🤝';
+}
+function fmtD(d) { return d ? d.split('-').reverse().join('/') : ''; }
+function drawExams() {
+  var h = '<div class="tabhdr"><h2>الامتحانات والدرجات</h2><button class="btn" onclick="examForm()">+ امتحان جديد</button></div>';
+  if (!DB.exams.length) {
+    h += '<div class="card empty">لسه مفيش امتحانات 📝<br>أضف أول امتحان وسجّل درجات طلبتك، والتقرير جاهز يتبعت لولي الأمر.</div>';
+  } else {
+    var exs = DB.exams.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    exs.forEach(function (ex) {
+      var gs = Object.keys(ex.grades || {}), n = gs.length, sum = 0;
+      gs.forEach(function (sid) { sum += (ex.grades[sid] / ex.max) * 100; });
+      var avg = n ? Math.round(sum / n) : null;
+      var bp = avg !== null ? band(avg) : null;
+      h += '<div class="card srow" onclick="drawExam(\'' + ex.id + '\')" style="cursor:pointer"><div class="grow"><b>' + esc(ex.name) + '</b><br>' +
+        '<small class="mute">' + esc(ex.subject || '') + ' · ' + fmtD(ex.date) + ' · من ' + ex.max + '</small></div>' +
+        '<div style="text-align:center"><span class="pill ' + (bp ? bp[1] : 'mid') + '">' + n + ' درجة</span>' +
+        (avg !== null ? '<br><small class="mute">متوسط ' + avg + '%</small>' : '') + '</div></div>';
+    });
+  }
+  $('app').innerHTML = '<img class="cover" src="cover-6.png" alt="">' + h;
+}
+function examForm() {
+  var sopts = '';
+  SUBJECTS.forEach(function (s) { sopts += '<option' + (mySubjects()[0] === s ? ' selected' : '') + '>' + s + '</option>'; });
+  $('app').innerHTML = '<button class="backbtn" onclick="drawExams()">‹ رجوع</button>' +
+    '<div class="card"><h2>امتحان جديد</h2>' +
+    '<label>اسم الامتحان</label><input id="exName" placeholder="مثال: امتحان الوحدة الأولى">' +
+    '<label>المادة</label><select id="exSubj">' + sopts + '</select>' +
+    '<label>التاريخ</label><input id="exDate" type="date" value="' + todayISO() + '">' +
+    '<label>الدرجة النهائية (من كام)</label><input id="exMax" type="number" inputmode="numeric" min="1" placeholder="مثال: 60">' +
+    '<button class="btn" onclick="examSave()">احفظ وسجّل الدرجات</button></div>';
+}
+function examSave() {
+  var name = $('exName').value.trim(), max = +$('exMax').value || 0;
+  if (!name) { alert('اكتب اسم الامتحان'); return; }
+  if (max <= 0) { alert('اكتب الدرجة النهائية'); return; }
+  var ex = { id: uid(), name: name, subject: $('exSubj').value, date: $('exDate').value || todayISO(), max: max, grades: {} };
+  DB.exams.push(ex); save(); drawExam(ex.id);
+}
+function drawExam(id) {
+  var ex = examById(id); if (!ex) { drawExams(); return; }
+  var gs = Object.keys(ex.grades || {}), n = gs.length, sum = 0, top = null;
+  gs.forEach(function (sid) {
+    var pct = (ex.grades[sid] / ex.max) * 100; sum += pct;
+    if (!top || ex.grades[sid] > ex.grades[top]) top = sid;
+  });
+  var h = '<button class="backbtn" onclick="drawExams()">‹ رجوع</button>' +
+    '<div class="tabhdr"><h2>' + esc(ex.name) + '</h2><button class="iconbtn" title="حذف" onclick="examDel(\'' + id + '\')">🗑</button></div>' +
+    '<div class="stats">' +
+    '<div><b>' + n + '/' + DB.students.length + '</b><small>اتسجّلوا</small></div>' +
+    '<div><b>' + (n ? Math.round(sum / n) + '%' : '—') + '</b><small>المتوسط</small></div>' +
+    '<div><b style="font-size:15px">' + (top ? esc((stById(top) || {}).name || '—') : '—') + '</b><small>الأعلى درجة</small></div></div>' +
+    '<p class="mute" style="margin:2px 4px 10px">' + esc(ex.subject || '') + ' · ' + fmtD(ex.date) + ' · الدرجة من ' + ex.max + '</p>';
+  if (!DB.students.length) {
+    h += '<div class="card empty">ضيف طلبة الأول من صفحة الطلبة.</div>';
+  } else {
+    DB.students.forEach(function (st) {
+      var g = ex.grades[st.id];
+      var has = g !== undefined && g !== null && g !== '';
+      var pct = has ? Math.round((g / ex.max) * 100) : null;
+      var b = has ? band(pct) : null;
+      h += '<div class="srow"><div class="grow"><b>' + esc(st.name) + '</b><br>' +
+        '<small class="mute">' + esc(st.grade || '') + '</small> <span class="pill ' + (b ? b[1] : 'mid') + '" id="bd-' + st.id + '" style="' + (b ? '' : 'display:none') + ' margin-inline-start:6px">' + (b ? b[0] + ' · ' + pct + '%' : '') + '</span></div>' +
+        '<input type="number" inputmode="numeric" min="0" max="' + ex.max + '" class="gradein" id="g-' + st.id + '" value="' + (has ? g : '') + '" placeholder="—" oninput="bandLive(\'' + st.id + '\',' + ex.max + ')">' +
+        (st.phone ? '<a class="btn sm wa" id="rp-' + st.id + '" style="' + (has ? '' : 'display:none') + '" target="_blank" rel="noopener" href="' + (has ? waLink(st.phone, msgExam(st, ex)) : '#') + '">📤 التقرير</a>' : '') +
+        '</div>';
+    });
+    h += '<button class="btn" style="margin-top:12px" onclick="examGradesSave(\'' + id + '\')">احفظ الدرجات</button>';
+  }
+  $('app').innerHTML = h;
+}
+function bandLive(sid, max) {
+  var v = $('g-' + sid).value, chip = $('bd-' + sid), rp = $('rp-' + sid);
+  if (v === '' || v === null) { chip.style.display = 'none'; if (rp) rp.style.display = 'none'; return; }
+  var pct = Math.round((+v / max) * 100), b = band(pct);
+  chip.className = 'pill ' + b[1]; chip.style.display = ''; chip.textContent = b[0] + ' · ' + pct + '%';
+  if (rp) rp.style.display = '';
+}
+function examGradesSave(id) {
+  var ex = examById(id); if (!ex) return;
+  DB.students.forEach(function (st) {
+    var el = $('g-' + st.id); if (!el) return;
+    var v = el.value.trim();
+    if (v === '') { delete ex.grades[st.id]; return; }
+    var g = Math.max(0, Math.min(ex.max, +v || 0));
+    ex.grades[st.id] = g;
+  });
+  save(); drawExam(id);
+}
+function examDel(id) {
+  if (!confirm('تمسح الامتحان ده بدرجاته؟')) return;
+  DB.exams = DB.exams.filter(function (e) { return e.id !== id; });
+  save(); drawExams();
+}
+function msgExam(st, ex) {
+  var g = ex.grades[st.id], pct = Math.round((g / ex.max) * 100), b = band(pct);
+  var d = new Date(ex.date + 'T12:00:00');
+  var t = 'أهلًا بحضرتك 🌟\nنتيجة ابنك/ابنتك ' + st.name + ' في ' + ex.name +
+    (ex.subject ? ' — مادة ' + ex.subject : '') +
+    ' يوم ' + WDAYS[d.getDay()] + ' ' + fmtD(ex.date) + ':\n' +
+    '📊 الدرجة: ' + g + ' من ' + ex.max + ' (' + pct + '%)\n' +
+    '🎖 التقدير: ' + b[0] + '\n' + bandNote(b[0]);
+  if (DB.settings.name) t += '\n— ' + DB.settings.name;
+  return t;
+}
 
 /* ---------- app install (PWA) ---------- */
 var DEFERRED_INSTALL = null;

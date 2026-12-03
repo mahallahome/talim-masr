@@ -104,6 +104,7 @@ a{color:var(--acc)}
 .chatinput input{flex:1;margin:0}
 .chatinput button{width:auto;padding:11px 18px}
 .cover{width:100%;border-radius:18px;display:block;margin:0 0 12px;box-shadow:0 8px 20px rgba(7,60,55,.22)}
+.gradein{width:64px;margin:0 6px;text-align:center;padding:9px 6px}
 </style>
 </head>
 <body>
@@ -117,6 +118,7 @@ a{color:var(--acc)}
   <button data-t="1" onclick="tab(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
   <button data-t="2" onclick="tab(2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M16 8.5a3 3 0 1 1 3 3M17.5 14c2.5.7 4 2.7 4 6"/></svg>الطلبة</button>
   <button data-t="3" onclick="tab(3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>الحصص</button>
+    <button data-t="6" onclick="tab(6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4h6v3H9z"/><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="M9 13l2 2 4-4"/></svg>الامتحانات</button>
   <button data-t="4" onclick="tab(4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>الفلوس</button>
   <button data-t="5" onclick="tab(5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-8 8-8s8 3 8 8z"/></svg>حسابي</button>
 </nav>
@@ -129,7 +131,7 @@ a{color:var(--acc)}
       <button class="chip" onclick="chipAsk('حصص النهارده؟')">حصص النهارده</button>
       <button class="chip" onclick="chipAsk('مين لسه ما دفعش؟')">مين لسه ما دفعش؟</button>
       <button class="chip" onclick="chipAsk('أضيف طالب إزاي؟')">أضيف طالب إزاي؟</button>
-      <button class="chip" onclick="chipAsk('الاشتراك بكام؟')">الاشتراك</button>
+      <button class="chip" onclick="chipAsk('درجات آخر امتحان')">درجات آخر امتحان</button>
     </div>
     <div class="chatinput"><input id="chatin" placeholder="اسأل مساعد..." onkeydown="if(event.key==='Enter')chatSend()"><button class="btn" onclick="chatSend()">ابعت</button></div>
   </div>
