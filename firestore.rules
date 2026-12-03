@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Teacher owns everything under their own document tree.
+    match /teachers/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /data/{doc} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+    // Per-student publish docs: teacher writes; a linked parent/student can
+    // GET only their own child's doc, never list, never other students.
+    match /teachers/{tid}/publish/{sid} {
+      allow write: if request.auth != null && request.auth.uid == tid;
+      allow get: if request.auth != null && (
+        request.auth.uid == tid || (
+          exists(/databases/$(database)/documents/links/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/links/$(request.auth.uid)).data.teacherId == tid &&
+          get(/databases/$(database)/documents/links/$(request.auth.uid)).data.studentId == sid
+        )
+      );
+      allow list: if request.auth != null && request.auth.uid == tid;
+    }
+    // Phase 2: invite codes a teacher creates for a parent/student.
+    match /invites/{code} {
+      allow get: if request.auth != null; // the code itself is the secret
+      allow list: if false;
+      allow create, update: if request.auth != null && request.resource.data.teacherId == request.auth.uid;
+      allow delete: if false;
+    }
+    // Phase 2: a parent's/student's link record, created by themselves with a valid unused invite.
+    match /links/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.used == false;
+      allow update, delete: if false;
+    }
+  }
+}

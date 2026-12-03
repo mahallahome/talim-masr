@@ -442,6 +442,7 @@ function drawAccount() {
     '<label>المواد اللي بتدرّسها</label>' + subjChips() +
     '<button class="btn" onclick="setSave()">احفظ</button></div>' +
     installCard() +
+    cloudCard() +
     (FREE_MODE ? '' :
     '<div class="card"><h2>الاشتراك</h2>' +
     (pro ? '<p><span class="pill ok">اشتراك مفعّل ✅</span></p><p class="mute" style="margin-top:6px">تعليم مصر كامل مفتوح ليك.</p>'
