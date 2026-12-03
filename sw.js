@@ -1,11 +1,12 @@
 /* تعليم مصر service worker — offline app shell */
-var CACHE = 'talim-v2';
+var CACHE = 'talim-v3';
 var SHELL = [
   './',
   'index.html',
   'tm-app.js',
   'manifest.webmanifest',
-  'icon-192.png', 'icon-512.png', 'logo-128.png'
+  'icon-192.png', 'icon-512.png', 'logo-128.png',
+  'cover-1.png', 'cover-2.png', 'cover-3.png', 'cover-4.png', 'cover-5.png'
 ];
 
 self.addEventListener('install', function (e) {

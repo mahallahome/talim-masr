@@ -4,6 +4,7 @@
 var TMKEY = 'tm_data', TMMETA = 'tm_meta';
 var OWNER_WA = '201128465341'; /* site owner WhatsApp for subscriptions */
 var TRIAL_DAYS = 3, PRICE = 99; /* EGP / month */
+var FREE_MODE = true; /* pilot: fully free. Flip to false to bring back trial + paywall. */
 var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 var WDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعه', 'السبت'];
 var GRADES = ['أولى ابتدائي', 'تانية ابتدائي', 'تالته ابتدائي', 'رابعة ابتدائي', 'خامسة ابتدائي', 'سادسة ابتدائي',
@@ -43,7 +44,7 @@ function trialLeft() {
   return Math.max(0, TRIAL_DAYS - gone);
 }
 function isPro() { return meta().pro === true; }
-function unlocked() { return isPro() || trialLeft() > 0; }
+function unlocked() { return FREE_MODE || isPro() || trialLeft() > 0; }
 function demoPro() { var m = meta(); m.pro = true; try { localStorage.setItem(TMMETA, JSON.stringify(m)); } catch (e) {} tab(CUR); }
 
 /* ---------- phones & WhatsApp ---------- */
@@ -192,7 +193,7 @@ function drawDash() {
   var dd = new Date(t + 'T12:00:00');
   setHeader('أهلًا يا ' + name, WDAYS[new Date().getDay()] + '، ' + todayISO().split('-').reverse().join('/'));
   var h = '';
-  if (!isPro()) h += '<div class="tbanner">🎁 متبقّي <b>' + trialLeft() + '</b> يوم من التجربة المجانية · <a href="#" onclick="tab(5);return false">اشترك</a></div>';
+  if (!FREE_MODE && !isPro()) h += '<div class="tbanner">🎁 متبقّي <b>' + trialLeft() + '</b> يوم من التجربة المجانية · <a href="#" onclick="tab(5);return false">اشترك</a></div>';
   h += '<div class="mnav"><button onclick="dayNav(DAYOFF-1)">‹</button><b>' + dayLabel(DAYOFF) + '</b><button onclick="dayNav(DAYOFF+1)">›</button></div>';
   if (!list.length) h += '<div class="card empty">مفيش حصص في اليوم ده 🎉<br><br><button class="btn sm" onclick="tab(3)">+ ضيف حصة جديدة</button></div>';
   else h += '<div class="tl">';
@@ -214,7 +215,7 @@ function drawDash() {
     '<div class="row" style="justify-content:space-between"><b style="font-size:15px">اتحصّل ' + st.coll.toLocaleString('en') + ' من ' + st.exp.toLocaleString('en') + ' ج</b><span class="mute" style="font-size:13px">' + pct + '٪</span></div>' +
     '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
     '<small class="mute">' + (DB.students.length - lateStudents(mk).length) + ' من ' + DB.students.length + ' دفعوا · دوس للتفاصيل</small></div>';
-  $('app').innerHTML = h;
+  $('app').innerHTML = '<img class="cover" src="cover-1.png" alt="">' + h;
 }
 function lateStudents(mk) {
   return DB.students.filter(function (s) { var p = payGet(mk, s.id); return !(p && p.paid); });
@@ -233,7 +234,7 @@ function drawStudents() {
       '<button class="iconbtn" title="تعديل" onclick="stForm(\'' + s.id + '\')">✏️</button>' +
       '<button class="iconbtn" title="حذف" onclick="stDel(\'' + s.id + '\')">🗑</button></div>';
   });
-  $('app').innerHTML = h;
+  $('app').innerHTML = '<img class="cover" src="cover-2.png" alt="">' + h;
 }
 function stForm(id) {
   EDIT_ST = id || null;
@@ -286,7 +287,7 @@ function drawSessions() {
     });
     h += '</div>';
   });
-  $('app').innerHTML = h;
+  $('app').innerHTML = '<img class="cover" src="cover-3.png" alt="">' + h;
 }
 function ssForm(id) {
   EDIT_SS = id || null;
@@ -413,7 +414,7 @@ function drawPayments() {
             : '<button class="btn sm gold" onclick="paySet(\'' + s.id + '\',1)">سجّل الدفع</button>') + '</div>';
   });
   h += '</div>';
-  $('app').innerHTML = h;
+  $('app').innerHTML = '<img class="cover" src="cover-4.png" alt="">' + h;
 }
 function pmNav(d) {
   var p = PM.split('-'), y = +p[0], m = +p[1] + d;
@@ -438,16 +439,18 @@ function drawAccount() {
     '<label>اسمك (بيظهر في رسائل أولياء الأمور)</label><input id="setName" value="' + esc(DB.settings.name) + '" placeholder="مثال: أ/ محمد السيد">' +
     '<label>المواد اللي بتدرّسها</label>' + subjChips() +
     '<button class="btn" onclick="setSave()">احفظ</button></div>' +
+    installCard() +
+    (FREE_MODE ? '' :
     '<div class="card"><h2>الاشتراك</h2>' +
     (pro ? '<p><span class="pill ok">اشتراك مفعّل ✅</span></p><p class="mute" style="margin-top:6px">تعليم مصر كامل مفتوح ليك.</p>'
          : left > 0 ? '<p><span class="pill mid">تجربة مجانية — متبقّي ' + left + ' يوم</span></p><p class="mute" style="margin-top:6px">بعدها الاشتراك ' + PRICE + ' جنيه في الشهر.</p>'
          : '<p><span class="pill no">التجربة خلصت</span></p>') +
-    '<button class="btn out" style="margin-top:10px" onclick="drawLockSub()">' + (pro ? 'تجديد الاشتراك' : 'اشترك دلوقتي') + '</button></div>' +
+    '<button class="btn out" style="margin-top:10px" onclick="drawLockSub()">' + (pro ? 'تجديد الاشتراك' : 'اشترك دلوقتي') + '</button></div>') +
     '<div class="card"><h2>بياناتي على الجهاز</h2>' +
     '<p class="mute">كل بياناتك متسجلة على جهازك بس. نزّل نسخة احتياطية كل فترة.</p>' +
     '<button class="btn out" style="margin-top:8px" onclick="exportData()">⬇️ نزّل نسخة احتياطية</button>' +
     '<button class="btn out" style="margin-top:8px;color:var(--red);border-color:var(--red)" onclick="wipeAll()">امسح كل البيانات</button></div>';
-  $('app').innerHTML = h;
+  $('app').innerHTML = '<img class="cover" src="cover-5.png" alt="">' + h;
 }
 function drawLockSub() { drawLock(); setNav(0); }
 function setSave() { DB.settings.name = $('setName').value.trim(); save(); drawAccount(); }
@@ -515,6 +518,7 @@ function answer(q) {
   var t = todayISO(), mk = monthKey(t), wd = new Date().getDay();
   if (has(q, 'ازيك', 'أهلا', 'اهلا', 'هاي', 'صباح', 'مساء', 'السلام')) return 'أهلًا بيك 👋 تقدر تسألني مثلًا: حصص النهارده؟ مين لسه ما دفعش؟ أضيف طالب إزاي؟';
   if (has(q, 'اشتراك', 'السعر', 'سعر', 'فلوس الموقع', 'بكام')) {
+    if (FREE_MODE) return 'التطبيق مجاني حاليًا 🎉 كل المميزات مفتوحة ليك من غير اشتراك.';
     var left = trialLeft();
     return isPro() ? 'اشتراكك مفعّل ✅ تعليم مصر كامل مفتوح ليك.' :
       left > 0 ? 'إنت في التجربة المجانية، متبقّي ' + left + ' يوم. بعدها الاشتراك ' + PRICE + ' جنيه في الشهر بس. التفعيل من حسابي > اشترك دلوقتي.' :
@@ -543,6 +547,31 @@ function answer(q) {
   if (has(q, 'مادة', 'تخصص', 'مواد')) return 'من حسابي > بياناتي تقدر تختار كل المواد اللي بتدرّسها من التخصصات الجاهزة، وأول مادة بتتستخدم في رسائل أولياء الأمور تلقائيًا.';
   if (has(q, 'شكرا', 'شكر', 'تمام', 'عاش')) return 'العفو 🌹 أي سؤال تاني أنا موجود.';
   return 'مش متأكد إني فاهم قصدك. جرّب تسألني عن: حصص النهارده، مين لسه ما دفعش، إزاي أضيف طالب أو حصة، تقارير أولياء الأمور، أو الاشتراك 💡';
+}
+
+
+/* ---------- app install (PWA) ---------- */
+var DEFERRED_INSTALL = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); DEFERRED_INSTALL = e; });
+function appInstalled() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+function installCard() {
+  if (appInstalled()) return '';
+  return '<div class="card"><h2>نزّل التطبيق 📲</h2>' +
+    '<p class="mute">ثبّت تعليم مصر على موبايلك — يفتح من الشاشة الرئيسية زي أي تطبيق، ويشتغل من غير نت.</p>' +
+    '<button class="btn" style="margin-top:10px" onclick="installApp()">نزّل التطبيق</button>' +
+    '<div id="installhelp"></div></div>';
+}
+function installApp() {
+  var box = $('installhelp');
+  if (DEFERRED_INSTALL) {
+    DEFERRED_INSTALL.prompt();
+    DEFERRED_INSTALL.userChoice.then(function () { DEFERRED_INSTALL = null; });
+    return;
+  }
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  box.innerHTML = '<div class="tbanner" style="margin-top:10px">' + (ios ?
+    'من متصفح سفاري: دوس زرار المشاركة <b>⬆︎</b> وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.' :
+    'من متصفح كروم: دوس قائمة <b>⋮</b> وبعدين <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.') + '</div>';
 }
 
 /* ---------- boot ---------- */
